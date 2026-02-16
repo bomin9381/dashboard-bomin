@@ -63,3 +63,13 @@ export function get<T = unknown>(path: string, options?: Omit<RequestOptions, "m
 export function post<T = unknown>(path: string, body?: unknown, options?: Omit<RequestOptions, "method" | "body">) {
   return request<T>(path, { ...options, method: "POST", body });
 }
+
+/** PATCH 요청 헬퍼 */
+export function patch<T = unknown>(path: string, body?: unknown, options?: Omit<RequestOptions, "method" | "body">) {
+  return request<T>(path, { ...options, method: "PATCH", body });
+}
+
+/** DELETE 요청 헬퍼 */
+export function del<T = unknown>(path: string, options?: Omit<RequestOptions, "method" | "body">) {
+  return request<T>(path, { ...options, method: "DELETE" });
+}

@@ -4,11 +4,17 @@
  * 
  * ⚠️ 중요: Owner DB 응답은 한국어 키를 사용하므로,
  * 이 서비스에서 영어 필드로 변환하여 반환합니다.
+ * 
+ * 🧪 Mock 모드: USE_MOCK_OWNER_API=true로 명시적으로 설정했을 때만 Mock 데이터 반환
+ * 기본값은 실제 Owner API 사용 (http://3.39.239.142:3000)
  */
 
 import axios from 'axios';
 
 const OWNER_API_BASE_URL = process.env.OWNER_API_BASE_URL || 'http://3.39.239.142:3000';
+// Mock 모드는 명시적으로 USE_MOCK_OWNER_API=true로 설정했을 때만 사용
+// 기본값은 실제 API 사용
+const USE_MOCK = process.env.USE_MOCK_OWNER_API === 'true';
 
 interface OwnerApiResponse<T> {
   success: boolean;
@@ -150,6 +156,11 @@ export interface ShipmentInfo {
  * 상품 정보 조회
  */
 export async function getProduct(productId: string): Promise<ProductInfo> {
+  // 🧪 Mock 모드
+  if (USE_MOCK) {
+    return getMockProduct(productId);
+  }
+
   const res = await axios.get<OwnerApiResponse<OwnerProductResponse>>(
     `${OWNER_API_BASE_URL}/api/products/${productId}`
   );
@@ -218,6 +229,11 @@ export async function getMember(memberId: string): Promise<MemberInfo> {
  * 회원 주문 및 송장번호 조회
  */
 export async function getMemberOrders(memberId: string): Promise<OrderTrackingInfo[]> {
+  // 🧪 Mock 모드
+  if (USE_MOCK) {
+    return getMockMemberOrders(memberId);
+  }
+
   const res = await axios.get<OwnerApiResponse<OwnerOrderTrackingResponse[]>>(
     `${OWNER_API_BASE_URL}/api/orders/member/${memberId}/tracking`
   );
@@ -240,6 +256,11 @@ export async function getMemberOrders(memberId: string): Promise<OrderTrackingIn
  * 송장번호로 배송정보 조회
  */
 export async function getShipmentByTracking(trackingNumber: string): Promise<ShipmentInfo> {
+  // 🧪 Mock 모드
+  if (USE_MOCK) {
+    return getMockShipment(trackingNumber);
+  }
+
   const res = await axios.get<OwnerApiResponse<OwnerShipmentResponse>>(
     `${OWNER_API_BASE_URL}/api/shipments/tracking/${trackingNumber}`
   );
@@ -351,4 +372,195 @@ export function formatMultipleTrackingResponse(
   });
   
   return message;
+}
+
+// ============================================
+// 🧪 Mock 데이터 (Excel → JSON 변환 데이터 사용)
+// ============================================
+
+import * as fs from 'fs';
+import * as path from 'path';
+import { fileURLToPath } from 'url';
+import { dirname } from 'path';
+
+// ES Module에서 __dirname 대체
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// JSON 파일 경로 (server/data/owner/)
+const DATA_DIR = path.join(__dirname, '../../data/owner');
+const PRODUCTS_JSON = path.join(DATA_DIR, 'products.json');
+const ORDERS_JSON = path.join(DATA_DIR, 'orders.json');
+const SHIPMENTS_JSON = path.join(DATA_DIR, 'shipments.json');
+const MEMBERS_JSON = path.join(DATA_DIR, 'members.json');
+
+/**
+ * JSON 파일 로드 (파일이 없으면 null 반환)
+ */
+function loadJsonFile<T>(filePath: string): T[] | null {
+  try {
+    if (!fs.existsSync(filePath)) {
+      return null;
+    }
+    const content = fs.readFileSync(filePath, 'utf-8');
+    return JSON.parse(content) as T[];
+  } catch (error) {
+    console.warn(`[Owner Mock] JSON 파일 로드 실패: ${filePath}`, error);
+    return null;
+  }
+}
+
+/**
+ * Mock 상품 정보 (Excel → JSON 데이터 사용)
+ */
+function getMockProduct(productId: string): ProductInfo {
+  // Excel에서 변환된 JSON 파일 로드
+  const productsData = loadJsonFile<any>(PRODUCTS_JSON);
+  
+  if (productsData) {
+    // Excel 데이터에서 찾기
+    const product = productsData.find((p: any) => p['상품ID'] === productId);
+    if (product) {
+      return {
+        productId: product['상품ID'],
+        category: product['카테고리'] || '',
+        name: product['상품명'] || '',
+        brand: product['브랜드'] || '',
+        originalPrice: product['정가(원)'] || 0,
+        salePrice: product['판매가(원)'] || 0,
+        discountRate: product['할인율(%)'] || 0,
+        stock: product['재고수량'] || 0,
+        status: product['상품상태'] || '',
+        registeredAt: product['등록일'] || '',
+        updatedAt: product['최종수정일'] || '',
+        description: product['상품설명'] || '',
+        imageUrl: product['대표이미지URL'] || '',
+        rating: product['평점'] || 0,
+        reviewCount: product['리뷰수'] || 0,
+        salesCount: product['판매수'] || 0,
+      };
+    }
+  }
+  
+  // JSON 파일이 없거나 데이터를 찾지 못한 경우 기본 Mock 데이터 사용
+  const fallbackProducts: Record<string, ProductInfo> = {
+    'PRD-0001': {
+      productId: 'PRD-0001',
+      category: '의류',
+      name: '기본 반팔 티셔츠',
+      brand: '브랜드A',
+      originalPrice: 30000,
+      salePrice: 24000,
+      discountRate: 20,
+      stock: 50,
+      status: '판매중',
+      registeredAt: '2024-01-15',
+      updatedAt: '2024-02-10',
+      description: '편안한 착용감의 기본 반팔 티셔츠입니다.',
+      imageUrl: 'https://example.com/product1.jpg',
+      rating: 4.5,
+      reviewCount: 128,
+      salesCount: 523,
+    },
+  };
+  
+  const product = fallbackProducts[productId];
+  if (!product) {
+    throw new Error('상품을 찾을 수 없습니다.');
+  }
+  return product;
+}
+
+/**
+ * Mock 회원 주문 정보 (Excel → JSON 데이터 사용)
+ */
+function getMockMemberOrders(memberId: string): OrderTrackingInfo[] {
+  // Excel에서 변환된 JSON 파일 로드
+  const ordersData = loadJsonFile<any>(ORDERS_JSON);
+  
+  if (ordersData) {
+    // Excel 데이터에서 회원ID로 필터링
+    const memberOrders = ordersData.filter(
+      (order: any) => order['회원ID'] === memberId
+    );
+    
+    if (memberOrders.length > 0) {
+      return memberOrders.map((order: any) => ({
+        orderId: order['주문ID'] || '',
+        trackingNumber: order['송장번호'] || '',
+        carrier: order['택배사'] || '',
+        status: order['배송상태'] || '',
+        trackingUrl: order['배송추적URL'] || '',
+      }));
+    }
+  }
+  
+  // JSON 파일이 없거나 데이터를 찾지 못한 경우 기본 Mock 데이터 사용
+  return [
+    {
+      orderId: 'ORD-2024-001',
+      trackingNumber: '1234567890',
+      carrier: 'CJ대한통운',
+      status: '배송중',
+      trackingUrl: 'https://www.cjlogistics.com/tracking?trackingNumber=1234567890',
+    },
+  ];
+}
+
+/**
+ * Mock 배송 정보 (Excel → JSON 데이터 사용)
+ */
+function getMockShipment(trackingNumber: string): ShipmentInfo {
+  // Excel에서 변환된 JSON 파일 로드
+  const shipmentsData = loadJsonFile<any>(SHIPMENTS_JSON);
+  
+  if (shipmentsData) {
+    // Excel 데이터에서 송장번호로 찾기
+    const shipment = shipmentsData.find(
+      (s: any) => s['송장번호'] === trackingNumber
+    );
+    
+    if (shipment) {
+      return {
+        shipmentId: shipment['배송ID'] || '',
+        orderId: shipment['주문ID'] || '',
+        carrier: shipment['택배사'] || '',
+        trackingNumber: shipment['송장번호'] || '',
+        status: shipment['배송상태'] || '',
+        shippedAt: shipment['발송일'] || '',
+        expectedArrivalAt: shipment['예상도착일'] || '',
+        actualArrivalAt: shipment['실제도착일'] || '',
+        recipient: shipment['수령인'] || '',
+        recipientPhone: shipment['수령인연락처'] || '',
+        address: shipment['배송주소'] || '',
+        memo: shipment['배송메모'] || '',
+        trackingUrl: shipment['배송추적URL'] || '',
+      };
+    }
+  }
+  
+  // JSON 파일이 없거나 데이터를 찾지 못한 경우 기본 Mock 데이터 사용
+  const fallbackShipments: Record<string, ShipmentInfo> = {
+    '1234567890': {
+      shipmentId: 'SHIP-001',
+      orderId: 'ORD-2024-001',
+      carrier: 'CJ대한통운',
+      trackingNumber: '1234567890',
+      status: '배송중',
+      shippedAt: '2024-02-14',
+      expectedArrivalAt: '2024-02-18',
+      actualArrivalAt: '',
+      recipient: '홍길동',
+      recipientPhone: '010-1234-5678',
+      address: '서울시 강남구 테헤란로 123',
+      memo: '문 앞에 놓아주세요',
+      trackingUrl: 'https://www.cjlogistics.com/tracking?trackingNumber=1234567890',
+    },
+  };
+  
+  const shipment = fallbackShipments[trackingNumber];
+  if (!shipment) {
+    throw new Error('배송정보를 찾을 수 없습니다.');
+  }
+  return shipment;
 }

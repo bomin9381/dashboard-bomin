@@ -36,10 +36,14 @@ app.get('/api/health', (req, res) => {
 // API routes
 import dashboardRoutes from './routes/dashboard.routes.js';
 import conversationsRoutes from './routes/conversations.routes.js';
+import chatRoutes from './routes/chat.routes.js';
+import handoffRoutes from './routes/handoff.routes.js';
+import documentsRoutes from './routes/documents.routes.js';
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/conversations', conversationsRoutes);
-// app.use('/api/chat', chatRoutes);
-// app.use('/api/handoff', handoffRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/handoff', handoffRoutes);
+app.use('/api/documents', documentsRoutes);
 
 // 404 핸들러
 app.use(notFoundHandler);

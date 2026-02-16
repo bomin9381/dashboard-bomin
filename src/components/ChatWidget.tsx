@@ -16,7 +16,7 @@ import { MessageCircle, ChevronDown, X, Send, RefreshCw, Loader2 } from "lucide-
 import { Button } from "@/components/ui/button";
 import { ChatMessage } from "@/components/chat/ChatMessage";
 import type { ChatMessage as ChatMessageType, ChatMessageText } from "@/types/chat";
-import { createConversation, createMessage, getMessages } from "@/lib/api/chat";
+import { createConversation, createMessage, getMessages, queryChat } from "@/lib/api/chat";
 
 const ChatWidget = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -94,41 +94,37 @@ const ChatWidget = () => {
   };
 
   /**
-   * 질문 응답 로직 (FAQ/자동 응답 등)
-   * - Day 3에서 RAG API로 교체 예정
+   * 질문 응답 로직 (RAG API 사용)
    */
   async function handleQuestionResponse(userMessage: ChatMessageText): Promise<ChatMessageType | null> {
-    // 임시 응답 (Day 3에서 RAG API로 교체)
-    const content = userMessage.content.toLowerCase();
+    if (!conversationId) return null;
     
-    if (content.includes('안녕') || content.includes('hello')) {
+    try {
+      // RAG API 호출
+      const response = await queryChat(
+        userMessage.content,
+        conversationId,
+        undefined, // userId (선택)
+        1 // storeId
+      );
+      
       return {
         id: Date.now().toString(),
         type: "text",
         role: "ai",
-        content: "안녕하세요! 무엇을 도와드릴까요?",
+        content: response.answer,
         timestamp: new Date(),
       };
-    }
-    
-    if (content.includes('배송') || content.includes('택배')) {
+    } catch (error) {
+      console.error('RAG API 호출 실패:', error);
       return {
         id: Date.now().toString(),
         type: "text",
         role: "ai",
-        content: "배송조회 기능은 준비 중입니다. 로그인 후 이용 가능합니다.",
+        content: "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
         timestamp: new Date(),
       };
     }
-    
-    // 기본 응답
-    return {
-      id: Date.now().toString(),
-      type: "text",
-      role: "ai",
-      content: "죄송합니다. 아직 해당 기능이 준비되지 않았습니다. 상담원 연결을 원하시면 '상담원 연결'이라고 말씀해주세요.",
-      timestamp: new Date(),
-    };
   }
 
   /**
@@ -158,43 +154,38 @@ const ChatWidget = () => {
     setIsLoading(true);
 
     try {
-      // 사용자 메시지 저장
-      const userMsg = await createMessage(
-        conversationId,
-        'user',
-        userContent
-      );
-
-      // UI에 사용자 메시지 표시
+      // UI에 사용자 메시지 표시 (임시, 나중에 서버에서 저장된 메시지로 교체)
       const userMessage: ChatMessageText = {
-        id: userMsg.id.toString(),
+        id: `temp-${Date.now()}`,
         type: "text",
         role: "user",
         content: userContent,
-        timestamp: new Date(userMsg.createdAt),
+        timestamp: new Date(),
       };
       setMessages((prev) => [...prev, userMessage]);
 
-      // AI 응답 생성 (임시로 간단한 응답)
+      // AI 응답 생성 (RAG API 사용)
+      // ⚠️ RAG API는 이미 messages를 저장하므로, 여기서는 UI만 업데이트
       const reply = await handleQuestionResponse(userMessage);
       
       if (reply) {
-        // AI 메시지 저장
-        const aiMsg = await createMessage(
-          conversationId,
-          'assistant',
-          reply.content
-        );
-        
-        // UI에 AI 메시지 표시
-        const aiMessage: ChatMessageText = {
-          id: aiMsg.id.toString(),
-          type: "text",
-          role: "ai",
-          content: reply.content,
-          timestamp: new Date(aiMsg.createdAt),
-        };
-        setMessages((prev) => [...prev, aiMessage]);
+        // UI에 AI 메시지 표시 (임시)
+        setMessages((prev) => [...prev, reply]);
+      }
+      
+      // RAG API가 이미 messages를 저장했으므로, 서버에서 최신 메시지 다시 로드
+      try {
+        const updatedMessages = await getMessages(conversationId);
+        const chatMessages: ChatMessageType[] = updatedMessages.map((msg) => ({
+          id: msg.id.toString(),
+          type: 'text',
+          role: msg.role === 'assistant' ? 'ai' : msg.role,
+          content: msg.content,
+          timestamp: new Date(msg.createdAt),
+        }));
+        setMessages(chatMessages);
+      } catch (error) {
+        console.error('메시지 로드 실패:', error);
       }
     } catch (err) {
       console.error(err);

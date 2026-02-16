@@ -34,15 +34,18 @@ export async function createHandoffTicket(
     await client.query('BEGIN');
     
     // handoff_tickets 테이블에 티켓 생성
+    // ⚠️ contact_info가 NOT NULL이면 기본값 제공
+    const contactInfo = input.contactInfo || '미제공';
+    
     const result = await client.query(
       `INSERT INTO handoff_tickets (conversation_id, store_id, inquiry, contact_info, status)
        VALUES ($1, $2, $3, $4, 'pending')
        RETURNING *`,
       [
-        input.conversationId,
+        input.conversationId || null, // NULL 허용 (외부 API 직접 호출 시)
         input.storeId,
         input.inquiry,
-        input.contactInfo || null,
+        contactInfo,
       ]
     );
     

@@ -67,7 +67,7 @@ CREATE TABLE documents (
 CREATE TABLE handoff_tickets (
   id BIGSERIAL PRIMARY KEY,
   store_id BIGINT NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
-  conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  conversation_id BIGINT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   contact_info VARCHAR(255) NOT NULL,
   inquiry TEXT NOT NULL,
   status VARCHAR(50) NOT NULL CHECK (status IN ('pending', 'in_progress', 'resolved')) DEFAULT 'pending',

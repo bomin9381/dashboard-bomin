@@ -77,3 +77,27 @@ export async function getMessages(conversationId: number): Promise<Message[]> {
   );
   return response.data;
 }
+
+/**
+ * 채팅 질문 처리 (RAG 포함)
+ */
+export interface ChatQueryResponse {
+  answer: string;
+  sources?: Array<{
+    documentId: string;
+    score: number;
+  }>;
+}
+
+export async function queryChat(
+  message: string,
+  conversationId?: number,
+  userId?: string,
+  storeId: number = 1
+): Promise<ChatQueryResponse> {
+  const response = await post<ApiResponse<ChatQueryResponse>>(
+    '/api/chat/query',
+    { message, conversationId, userId, storeId }
+  );
+  return response.data;
+}

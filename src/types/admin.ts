@@ -36,6 +36,16 @@ export interface DocumentUpdate {
   status?: "draft" | "published";
 }
 
+/** 문서 (FAQ/공지사항) */
+export interface Document {
+  id: number;
+  store_id: number;
+  title: string;
+  content: string;
+  vector_ids: string[];
+  created_at: string;
+}
+
 /** 실시간 현황 항목 (데이터 실시간 현황 페이지용) */
 export interface RealtimeMetric {
   id: string;

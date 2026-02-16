@@ -253,10 +253,10 @@ await index.query({
 - [x] 프론트 채팅 위젯 연동 ✅
 
 ### Day 3: RAG 시스템
-- [ ] Pinecone 연결 및 Index 생성
-- [ ] 문서 임베딩 업로드 스크립트
-- [ ] RAG API (`POST /api/chat/query`)
-- [ ] **트랜잭션으로 messages + retrieval_logs 저장** ⭐
+- [x] Pinecone 연결 및 Index 생성 ✅
+- [x] 문서 임베딩 업로드 스크립트 ✅
+- [x] RAG API (`POST /api/chat/query`) ✅
+- [x] **트랜잭션으로 messages + retrieval_logs 저장** ⭐ ✅
 
 ### Day 4: 이관 로직
 - [ ] `handoff` API (생성, 조회, 업데이트)

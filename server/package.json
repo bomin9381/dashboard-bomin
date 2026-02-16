@@ -8,10 +8,11 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "lint": "eslint src --ext .ts"
+    "lint": "eslint src --ext .ts",
+    "embed": "tsx src/scripts/embed-documents.ts"
   },
   "dependencies": {
-    "@pinecone-database/pinecone": "^7.0.0",
+    "@pinecone-database/pinecone": "^3.0.3",
     "axios": "^1.7.9",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

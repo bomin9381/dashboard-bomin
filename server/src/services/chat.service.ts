@@ -10,6 +10,7 @@ import { classifyIntent, IntentType } from './intent.service';
 import { 
   getMemberOrders, 
   getShipmentByTracking,
+  getProduct,
   formatTrackingResponse,
   formatMultipleTrackingResponse,
   OrderTrackingInfo
@@ -53,7 +54,18 @@ export async function handleChatQuery(
     
     case 'faq':
     default:
-      return await handleRAG(userMessage, conversationId, storeId);
+      const ragResponse = await handleRAG(userMessage, conversationId, storeId);
+      
+      // RAG에서 관련 문서를 찾지 못한 경우
+      // ⚠️ FAQ 범위 질문은 상담원 연결보다는 FAQ 문서 추가가 우선이지만,
+      // 현재는 임시로 handoff로 전환 (나중에 FAQ 문서 추가 후 제거 가능)
+      if (ragResponse.metadata?.shouldHandoff) {
+        console.log('[Chat] RAG에서 관련 문서 없음 → 자동 handoff 전환');
+        console.log('[Chat] ⚠️ 참고: FAQ 범위 질문은 FAQ 문서 추가를 권장합니다');
+        return await handleHandoff(userMessage, conversationId, storeId);
+      }
+      
+      return ragResponse;
   }
 }
 
@@ -125,13 +137,32 @@ async function handleTracking(
 async function handleProduct(
   intent: { type: IntentType; metadata?: any }
 ): Promise<ChatResponse> {
-  // TODO: 상품 정보 조회 로직 구현
-  // const product = await getProduct(intent.metadata?.productId);
-  
-  return {
-    message: '상품문의 기능은 준비 중입니다.',
-    type: 'text',
-  };
+  try {
+    const productId = intent.metadata?.productId || 'PRD-0001'; // 기본값
+    const product = await getProduct(productId);
+    
+    const message = `📦 상품 정보\n\n` +
+      `상품명: ${product.name}\n` +
+      `브랜드: ${product.brand}\n` +
+      `카테고리: ${product.category}\n` +
+      `정가: ${product.originalPrice.toLocaleString()}원\n` +
+      `판매가: ${product.salePrice.toLocaleString()}원 (${product.discountRate}% 할인)\n` +
+      `재고: ${product.stock}개\n` +
+      `평점: ${product.rating} (리뷰 ${product.reviewCount}개)\n` +
+      `판매수: ${product.salesCount}개\n\n` +
+      `${product.description}`;
+    
+    return {
+      message,
+      type: 'text',
+      metadata: { product },
+    };
+  } catch (error: any) {
+    return {
+      message: `상품 조회 중 오류가 발생했습니다: ${error.message}`,
+      type: 'text',
+    };
+  }
 }
 
 /**
