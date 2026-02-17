@@ -44,20 +44,22 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const client = await pool.connect();
   
   try {
-    // 오늘 상담 건수
+    // 오늘 상담 건수 (KST 기준)
     const todayConvResult = await client.query(
       `SELECT COUNT(*) as count
        FROM conversations
-       WHERE DATE(started_at) = CURRENT_DATE`
+       WHERE DATE((started_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul') = 
+             DATE((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul'))`
     );
     const todayConversations = parseInt(todayConvResult.rows[0].count, 10);
     
-    // 오늘 메시지 수
+    // 오늘 메시지 수 (KST 기준)
     const todayMsgResult = await client.query(
       `SELECT COUNT(*) as count
        FROM messages m
        JOIN conversations c ON m.conversation_id = c.id
-       WHERE DATE(c.started_at) = CURRENT_DATE`
+       WHERE DATE((c.started_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul') = 
+             DATE((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul'))`
     );
     const todayMessages = parseInt(todayMsgResult.rows[0].count, 10);
     
@@ -77,31 +79,34 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     );
     const pendingTickets = parseInt(pendingTicketsResult.rows[0].count, 10);
     
-    // 평균 응답 시간 (분)
+    // 평균 응답 시간 (분) - KST 기준
     const avgResponseResult = await client.query(
       `SELECT AVG(EXTRACT(EPOCH FROM (ended_at - started_at)) / 60) as avg_minutes
        FROM conversations
        WHERE ended_at IS NOT NULL 
-         AND DATE(started_at) = CURRENT_DATE`
+         AND DATE((started_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul') = 
+             DATE((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul'))`
     );
     const averageResponseTime = parseFloat(avgResponseResult.rows[0].avg_minutes || '0');
     
-    // 평균 만족도
+    // 평균 만족도 - KST 기준
     const avgSatisfactionResult = await client.query(
       `SELECT AVG(satisfaction_score) as avg_score
        FROM conversations
        WHERE satisfaction_score IS NOT NULL 
-         AND DATE(started_at) = CURRENT_DATE`
+         AND DATE((started_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul') = 
+             DATE((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul'))`
     );
     const averageSatisfaction = parseFloat(avgSatisfactionResult.rows[0].avg_score || '0');
     
-    // 해결률 (%)
+    // 해결률 (%) - KST 기준
     const resolutionResult = await client.query(
       `SELECT 
          COUNT(CASE WHEN resolved = true THEN 1 END) * 100.0 / 
          NULLIF(COUNT(CASE WHEN resolved IS NOT NULL THEN 1 END), 0) as rate
        FROM conversations
-       WHERE DATE(started_at) = CURRENT_DATE`
+       WHERE DATE((started_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul') = 
+             DATE((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul'))`
     );
     const resolutionRate = parseFloat(resolutionResult.rows[0].rate || '0');
     
@@ -127,7 +132,8 @@ export async function getChannelStats(): Promise<ChannelStats[]> {
     `SELECT ch.channel_type, COUNT(c.id) as count
      FROM conversations c
      JOIN channels ch ON c.channel_id = ch.id
-     WHERE DATE(c.started_at) = CURRENT_DATE
+     WHERE DATE((c.started_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul') = 
+           DATE((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul'))
      GROUP BY ch.channel_type
      ORDER BY count DESC`
   );
@@ -145,7 +151,8 @@ export async function getInquiryTypeStats(): Promise<InquiryTypeStats[]> {
   const result = await pool.query(
     `SELECT inquiry_type, COUNT(*) as count
      FROM conversations
-     WHERE DATE(started_at) = CURRENT_DATE 
+     WHERE DATE((started_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul') = 
+           DATE((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul'))
        AND inquiry_type IS NOT NULL
      GROUP BY inquiry_type
      ORDER BY count DESC`

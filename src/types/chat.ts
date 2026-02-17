@@ -13,13 +13,22 @@ export type ChatMessageType = "text" | "card" | "form";
 export interface ChatMessageBase {
   id: string;
   role: MessageRole;
-  timestamp: Date;
+  timestamp: Date | string; // Date 또는 ISO 문자열 허용 (ISO 문자열 권장)
 }
 
 /** 텍스트 메시지 */
 export interface ChatMessageText extends ChatMessageBase {
   type: "text";
   content: string;
+  metadata?: {
+    sources?: Array<{
+      documentId: string | number;
+      score?: number;
+      title?: string;
+    }>;
+    shouldHandoff?: boolean;
+    [key: string]: any;
+  };
 }
 
 /** 카드형 메시지 (예: 상품, 배송 정보 등) */

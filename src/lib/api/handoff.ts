@@ -42,6 +42,16 @@ export async function createHandoffTicket(
 }
 
 /**
+ * 개별 이관 티켓 조회
+ */
+export async function getHandoffTicket(ticketId: number): Promise<HandoffTicket> {
+  const response = await get<ApiResponse<HandoffTicket>>(
+    `/api/handoff/${ticketId}`
+  );
+  return response.data;
+}
+
+/**
  * 대기 중인 이관 티켓 목록 조회
  */
 export async function getPendingHandoffTickets(

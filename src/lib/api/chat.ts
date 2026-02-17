@@ -82,11 +82,25 @@ export async function getMessages(conversationId: number): Promise<Message[]> {
  * 채팅 질문 처리 (RAG 포함)
  */
 export interface ChatQueryResponse {
-  answer: string;
+  // RAG 응답인 경우
+  answer?: string;
   sources?: Array<{
-    documentId: string;
-    score: number;
+    documentId: string | number;
+    score?: number;
+    title?: string;
   }>;
+  // 일반 응답인 경우
+  message?: string;
+  type?: string;
+  metadata?: {
+    sources?: Array<{
+      documentId: string | number;
+      score?: number;
+      title?: string;
+    }>;
+    shouldHandoff?: boolean;
+    [key: string]: any;
+  };
 }
 
 export async function queryChat(

@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { getPendingHandoffTickets, updateHandoffTicket, type HandoffTicket } from "@/lib/api/handoff";
 import type { Lead } from "@/types/admin";
+import { formatTimeKST } from "@/utils/formatTime";
 
 type FilterType = "all" | "pending" | "in_progress";
 
@@ -36,12 +37,7 @@ function convertTicketToLead(ticket: HandoffTicket): Lead {
     name: ticket.contactInfo && ticket.contactInfo !== "미제공" ? ticket.contactInfo : `고객 ${ticket.id}`,
     model: ticket.inquiry.substring(0, 30) + (ticket.inquiry.length > 30 ? "..." : ""),
     inquiryType: "상담 이관",
-    lastResponseTime: new Date(ticket.createdAt).toLocaleString("ko-KR", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
+    lastResponseTime: formatTimeKST(ticket.createdAt) || "날짜 정보 없음",
     status: statusMap[ticket.status] || ticket.status,
   };
 }

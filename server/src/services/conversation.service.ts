@@ -96,3 +96,53 @@ export async function closeConversation(id: number): Promise<void> {
     [id]
   );
 }
+
+/**
+ * 대화 세션의 문의 유형 업데이트
+ * 처음 분류된 유형만 저장 (나중에 바뀌어도 유지)
+ */
+export async function updateConversationInquiryType(
+  conversationId: number | null | undefined,
+  inquiryType: string
+): Promise<void> {
+  console.log('[Inquiry] UPDATE 시도:', { conversationId, inquiryType, conversationIdType: typeof conversationId });
+  
+  if (!conversationId) {
+    console.log('[Inquiry] ⚠️ conversationId 없음 - 업데이트 스킵');
+    return; // conversationId가 없으면 업데이트하지 않음
+  }
+
+  // conversationId를 정수로 변환 (string일 경우 대비)
+  const id = typeof conversationId === 'string' ? parseInt(conversationId, 10) : conversationId;
+  
+  if (isNaN(id)) {
+    console.error('[Inquiry] ❌ conversationId가 유효한 숫자가 아님:', conversationId);
+    return;
+  }
+
+  const result = await pool.query(
+    `UPDATE conversations 
+     SET inquiry_type = $1 
+     WHERE id = $2 AND inquiry_type IS NULL`,
+    [inquiryType, id]
+  );
+  
+  console.log('[Inquiry] UPDATE 결과:', { 
+    rowCount: result.rowCount, 
+    inquiryType, 
+    conversationId: id 
+  });
+  
+  if (result.rowCount === 0) {
+    // inquiry_type이 이미 설정되어 있거나 id가 없는 경우
+    const checkResult = await pool.query(
+      `SELECT id, inquiry_type FROM conversations WHERE id = $1`,
+      [id]
+    );
+    if (checkResult.rows.length > 0) {
+      console.log('[Inquiry] ℹ️ 이미 inquiry_type이 설정됨:', checkResult.rows[0].inquiry_type);
+    } else {
+      console.log('[Inquiry] ⚠️ conversation을 찾을 수 없음:', id);
+    }
+  }
+}

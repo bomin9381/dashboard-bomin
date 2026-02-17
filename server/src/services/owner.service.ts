@@ -153,6 +153,74 @@ export interface ShipmentInfo {
 }
 
 /**
+ * 상품명으로 상품 검색
+ */
+export async function searchProductByName(name: string): Promise<ProductInfo[]> {
+  // 🧪 Mock 모드
+  if (USE_MOCK) {
+    const productsData = loadJsonFile<any>(PRODUCTS_JSON);
+    if (productsData) {
+      // Excel 데이터에서 상품명으로 검색
+      const matched = productsData
+        .filter((p: any) => p['상품명']?.includes(name))
+        .map((p: any) => ({
+          productId: p['상품ID'],
+          category: p['카테고리'] || '',
+          name: p['상품명'] || '',
+          brand: p['브랜드'] || '',
+          originalPrice: p['정가(원)'] || 0,
+          salePrice: p['판매가(원)'] || 0,
+          discountRate: p['할인율(%)'] || 0,
+          stock: p['재고수량'] || 0,
+          status: p['상품상태'] || '',
+          registeredAt: p['등록일'] || '',
+          updatedAt: p['최종수정일'] || '',
+          description: p['상품설명'] || '',
+          imageUrl: p['대표이미지URL'] || '',
+          rating: p['평점'] || 0,
+          reviewCount: p['리뷰수'] || 0,
+          salesCount: p['판매수'] || 0,
+        }));
+      return matched;
+    }
+    return [];
+  }
+  
+  // 실제 API 호출 (상품명 검색 엔드포인트가 있다고 가정)
+  try {
+    const res = await axios.get<OwnerApiResponse<OwnerProductResponse[]>>(
+      `${OWNER_API_BASE_URL}/api/products?name=${encodeURIComponent(name)}`
+    );
+    
+    if (!res.data.success || !res.data.data) {
+      return [];
+    }
+    
+    return res.data.data.map((item) => ({
+      productId: item.상품ID,
+      category: item.카테고리,
+      name: item.상품명,
+      brand: item.브랜드,
+      originalPrice: item['정가(원)'],
+      salePrice: item['판매가(원)'],
+      discountRate: item['할인율(%)'],
+      stock: item.재고수량,
+      status: item.상품상태,
+      registeredAt: item.등록일,
+      updatedAt: item.최종수정일,
+      description: item.상품설명,
+      imageUrl: item.대표이미지URL,
+      rating: item.평점,
+      reviewCount: item.리뷰수,
+      salesCount: item.판매수,
+    }));
+  } catch (error) {
+    console.error('[Owner API] 상품명 검색 실패:', error);
+    return [];
+  }
+}
+
+/**
  * 상품 정보 조회
  */
 export async function getProduct(productId: string): Promise<ProductInfo> {
@@ -354,17 +422,38 @@ export function formatMultipleTrackingResponse(
   // 단일 주문이면 상세 정보
   if (filteredOrders.length === 1) {
     const order = filteredOrders[0];
-    return `📦 배송 상태: ${order.status}\n택배사: ${order.carrier}\n송장번호: ${order.trackingNumber}\n${order.trackingUrl ? `배송 추적: ${order.trackingUrl}` : ''}`;
+    // ✅ 버그 5: null 값 처리
+    const status = order.status || '배송 정보 준비 중';
+    const carrier = order.carrier || '미정';
+    const tracking = order.trackingNumber || '미배정';
+    
+    let message = `📦 배송 상태: ${status}\n`;
+    if (order.carrier) message += `택배사: ${carrier}\n`;
+    if (order.trackingNumber) message += `송장번호: ${tracking}\n`;
+    if (order.trackingUrl) message += `배송 추적: ${order.trackingUrl}\n`;
+    
+    return message;
   }
   
   // 여러 주문이면 리스트 형식
   let message = `총 ${filteredOrders.length}개의 배송 정보를 찾았습니다:\n\n`;
   
   filteredOrders.forEach((order, index) => {
+    // ✅ 버그 5: null 값 처리
+    const status = order.status || '배송 정보 준비 중';
+    const carrier = order.carrier || '미정';
+    const tracking = order.trackingNumber || '미배정';
+    
+    // 배송 정보가 전혀 없는 경우
+    if (!order.status && !order.trackingNumber) {
+      message += `${index + 1}. 주문번호: ${order.orderId}\n   상태: 배송 준비 중입니다.\n\n`;
+      return;
+    }
+    
     message += `${index + 1}. 주문번호: ${order.orderId}\n`;
-    message += `   상태: ${order.status}\n`;
-    message += `   택배사: ${order.carrier}\n`;
-    message += `   송장번호: ${order.trackingNumber}\n`;
+    message += `   상태: ${status}\n`;
+    if (order.carrier) message += `   택배사: ${carrier}\n`;
+    if (order.trackingNumber) message += `   송장번호: ${tracking}\n`;
     if (order.trackingUrl) {
       message += `   추적: ${order.trackingUrl}\n`;
     }

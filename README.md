@@ -108,7 +108,8 @@ npm run dev
 ```
 
 - 접속: **http://127.0.0.1:3000** (또는 http://localhost:3000)
-- 루트 `/` 접속 시 `/admin/dashboard`로 리다이렉트됩니다.
+- 루트 `/` 접속 시 `/chat` (손님용 챗봇)으로 리다이렉트됩니다.
+- 관리자 대시보드: `/admin/dashboard`
 
 **참고:** `npm run dev`는 `--hostname 127.0.0.1`로 실행됩니다.
 
@@ -144,14 +145,20 @@ src/
 
 ## 🗺️ 라우트
 
+### 손님용 페이지
 | 경로 | 페이지 | 설명 |
 |------|--------|------|
-| `/` | → `/admin/dashboard` 리다이렉트 | 루트 접속 시 대시보드로 이동 |
+| `/` | → `/chat` 리다이렉트 | 루트 접속 시 챗봇으로 이동 |
+| `/chat` | 고객 지원 챗봇 | FAQ 답변, 배송조회, 상담원 연결 |
+
+### 관리자 페이지
+| 경로 | 페이지 | 설명 |
+|------|--------|------|
 | `/admin/dashboard` | 대시보드 | KPI, 차트, 통계 현황 |
-| `/admin/leads` | 리드 목록 | 고객 문의 목록 (conversations) |
-| `/admin/leads/[id]` | 리드 상세 | 대화 세션 상세 및 메시지 |
-| `/admin/documents` | 문서 업데이트 관리 | FAQ/공지사항 관리 |
-| `/admin/realtime` | 데이터 실시간 현황 | 실시간 메트릭 |
+| `/admin/leads` | 리드 목록 | 이관 티켓 목록 (handoff_tickets) |
+| `/admin/leads/[id]` | 리드 상세 | 티켓 상세 및 대화 기록 |
+| `/admin/documents` | 문서 관리 | FAQ/공지사항 관리 (CRUD) |
+| `/admin/realtime` | 데이터 실시간 현황 | 실시간 메트릭 (5초 Polling) |
 | `/admin/settings` | 설정 | 시스템 설정 |
 
 **참고:** 어드민 페이지는 모두 **사이드바 + 본문** 레이아웃을 공유합니다.
@@ -235,28 +242,34 @@ conversations + messages + handoff_tickets + retrieval_logs
   → Recharts로 시각화
 ```
 
-### 4️⃣ 배송조회 (로그인 기반)
+### 4️⃣ 배송조회 (회원 ID 입력 방식 - MVP)
 ```
-1. 손님 로그인 → user_id 획득
-2. user_id로 사장님 DB API 호출 → 주문/송장번호 조회
-   GET /api/orders/member/{user_id}/tracking
-3. 송장번호로 배송조회 API 호출
-   GET /api/shipments/tracking/{송장번호}
-4. 챗봇이 배송 상태 응답
+1. 사용자: "배송조회" 입력
+2. 챗봇: "회원 ID를 입력해주세요" 응답
+3. 사용자: "MEM-0001" 입력
+4. 챗봇: 회원 ID로 주문 조회
+   → GET /api/orders/member/{member_id}/tracking
+5. 챗봇: 배송 상태 응답
 ```
 
-**API 클라이언트**: `server/src/services/owner-api.service.ts` 사용  
-**API 명세서**: [`docs/OWNER_API.md`](../docs/OWNER_API.md)
+**또는 송장번호 직접 입력:**
+- 사용자가 송장번호(10자리 이상 숫자)를 입력하면 바로 조회
+
+**API 클라이언트**: `server/src/services/owner.service.ts` 사용  
+**API 명세서**: [`docs/OWNER_API.md`](./docs/OWNER_API.md)  
+**Mock 데이터**: Excel → JSON 변환 (`scripts/convert_excel_to_json.py`)
 
 ---
 
 ## 📚 문서
 
-- **개발 계획**: [`PROJECT_PLAN.md`](./PROJECT_PLAN.md) - Node.js 기준 최종 개발 계획
+- **프로젝트 완료 체크리스트**: [`PROJECT_COMPLETION.md`](./PROJECT_COMPLETION.md) - 완료된 기능 및 통계
+- **개선 사항**: [`IMPROVEMENTS.md`](./IMPROVEMENTS.md) - 향후 개선 사항 체크리스트
 - **ERD 문서**: [`docs/ERD.md`](./docs/ERD.md) - 데이터베이스 구조 상세 설명
+- **아키텍처 문서**: [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) - 시스템 아키텍처 설계
 - **스키마 SQL**: [`docs/schema.sql`](./docs/schema.sql) - 테이블 생성 스크립트
+- **Owner API 명세서**: [`docs/OWNER_API.md`](./docs/OWNER_API.md) - 외부 API 명세서
 - **서버 가이드**: [`server/README.md`](./server/README.md) - 백엔드 서버 개발 가이드
-- **더미 데이터**: `쇼핑몰_CS챗봇_더미데이터.xlsx` (엑셀 파일)
 
 ---
 
@@ -276,13 +289,6 @@ conversations + messages + handoff_tickets + retrieval_logs
 
 ---
 
-## 📚 문서
-
-- **개발 계획**: [`PROJECT_PLAN.md`](./PROJECT_PLAN.md) - Node.js 기준 최종 개발 계획 (MVP 필수 사항 포함)
-- **ERD 문서**: [`docs/ERD.md`](./docs/ERD.md) - 데이터베이스 구조 상세 설명
-- **스키마 SQL**: [`docs/schema.sql`](./docs/schema.sql) - 테이블 생성 스크립트
-- **서버 가이드**: [`server/README.md`](./server/README.md) - 백엔드 서버 개발 가이드
-- **더미 데이터**: `쇼핑몰_CS챗봇_더미데이터.xlsx` (엑셀 파일)
 
 ---
 
@@ -290,7 +296,35 @@ conversations + messages + handoff_tickets + retrieval_logs
 
 | 명령 | 설명 |
 |------|------|
-| `npm run dev` | 개발 서버 |
+| `npm run dev` | 개발 서버 (프론트엔드) |
 | `npm run build` | 프로덕션 빌드 |
 | `npm run start` | 프로덕션 서버 |
 | `npm run lint` | ESLint |
+
+### 백엔드 서버 스크립트
+
+```bash
+cd server
+npm run dev      # 개발 서버 실행
+npm run embed    # 문서 임베딩 (Pinecone 업로드)
+npm run build    # TypeScript 빌드
+npm start        # 프로덕션 서버 실행
+```
+
+---
+
+## ✅ 프로젝트 완료 상태
+
+**MVP 완성도: 95%** 🚀
+
+### 완료된 핵심 기능
+- ✅ RAG 기반 챗봇 시스템
+- ✅ Handoff 티켓 관리 (CRUD)
+- ✅ 문서 관리 (CRUD + 자동 재임베딩)
+- ✅ 실시간 대시보드
+- ✅ 에러 처리 및 UI/UX 개선
+- ✅ 아키텍처 개선 (페이지 분리)
+- ✅ 의도 분기 개선
+- ✅ 메시지 저장 최적화
+
+**자세한 내용**: [`PROJECT_COMPLETION.md`](./PROJECT_COMPLETION.md) 참고

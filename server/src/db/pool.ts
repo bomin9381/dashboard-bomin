@@ -18,9 +18,16 @@ export const pool = new Pool({
   connectionTimeoutMillis: 2000,
 });
 
-// 연결 테스트
-pool.on('connect', () => {
+// 연결 테스트 및 타임존 설정
+pool.on('connect', async (client) => {
   console.log('✅ PostgreSQL 연결 성공');
+  // 각 연결마다 UTC 타임존으로 설정
+  try {
+    await client.query("SET timezone = 'UTC'");
+    console.log('✅ PostgreSQL 타임존 UTC로 설정 완료');
+  } catch (error) {
+    console.error('⚠️ PostgreSQL 타임존 설정 실패:', error);
+  }
 });
 
 pool.on('error', (err) => {

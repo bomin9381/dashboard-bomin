@@ -8,6 +8,7 @@ import { FileText, Edit2, Trash2, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Document } from "@/lib/api/documents";
+import { formatTimeKST } from "@/utils/formatTime";
 
 interface DocumentCardProps {
   document: Document;
@@ -17,11 +18,7 @@ interface DocumentCardProps {
 
 export function DocumentCard({ document, onEdit, onDelete }: DocumentCardProps) {
   const preview = document.content.substring(0, 100) + (document.content.length > 100 ? "..." : "");
-  const createdAt = new Date(document.created_at).toLocaleDateString("ko-KR", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  const createdAt = formatTimeKST(document.created_at) || "날짜 정보 없음";
 
   return (
     <div className="bento-card group hover:shadow-bento-lg transition-all duration-200 animate-fade-in">

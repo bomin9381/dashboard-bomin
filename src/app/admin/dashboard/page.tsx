@@ -83,6 +83,7 @@ export default function DashboardPage() {
             subtitle={`총 ${stats?.todayMessages ?? 0}개 메시지`}
             icon={MessageSquare}
             variant="highlight"
+            href="/admin/realtime"
           />
         </div>
         <div className="lg:col-span-4">
@@ -91,6 +92,7 @@ export default function DashboardPage() {
             value={stats?.pendingTickets ?? 0}
             subtitle={`활성 대화 ${stats?.activeConversations ?? 0}개`}
             icon={AlertCircle}
+            href="/admin/leads?filter=pending"
           />
         </div>
         <div className="lg:col-span-4">
@@ -99,6 +101,7 @@ export default function DashboardPage() {
             value={`${stats?.resolutionRate.toFixed(1) ?? 0}%`}
             subtitle={`평균 만족도 ${stats?.averageSatisfaction.toFixed(1) ?? 0}점`}
             icon={TrendingUp}
+            href="/admin/realtime"
           />
         </div>
 

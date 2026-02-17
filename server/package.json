@@ -9,7 +9,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "lint": "eslint src --ext .ts",
-    "embed": "tsx src/scripts/embed-documents.ts"
+    "embed": "tsx src/scripts/embed-documents.ts",
+    "seed:documents": "tsx src/scripts/seed-documents.ts"
   },
   "dependencies": {
     "@pinecone-database/pinecone": "^3.0.3",

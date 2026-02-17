@@ -6,6 +6,15 @@ import app from './app.js';
 import { config } from './config/env.js';
 import { pool } from './db/pool.js';
 
+// 서버 타임존 UTC로 고정
+process.env.TZ = 'UTC';
+
+// 서버 타임존 확인 로그
+console.log('[Server] 현재 시간 (UTC):', new Date().toISOString());
+console.log('[Server] 현재 시간 (Local):', new Date().toLocaleString());
+console.log('[Server] 타임존:', Intl.DateTimeFormat().resolvedOptions().timeZone);
+console.log('[Server] TZ 환경변수:', process.env.TZ);
+
 const PORT = config.server.port;
 
 // 서버 시작

@@ -6,13 +6,13 @@
  * - types/chat.ts의 ChatMessage 타입과 연동됩니다.
  */
 
-import { MessageCircle } from "lucide-react";
-import type { ChatMessage as ChatMessageType } from "@/types/chat";
+import { MessageCircle, FileText } from "lucide-react";
+import type { ChatMessage as ChatMessageType, ChatMessageText } from "@/types/chat";
 import { cn } from "@/lib/utils";
 
 export interface ChatMessageProps {
   message: ChatMessageType;
-  formatTime: (date: Date) => string;
+  formatTime: (date: Date | string) => string;
   className?: string;
 }
 
@@ -20,6 +20,8 @@ export interface ChatMessageProps {
 function MessageText({ message, formatTime }: ChatMessageProps) {
   const isUser = message.role === "user";
   const textContent = message.type === "text" ? message.content : "";
+  const sources = message.type === "text" ? (message as ChatMessageText).metadata?.sources : undefined;
+  
   return (
     <div
       className={cn(
@@ -47,6 +49,8 @@ function MessageText({ message, formatTime }: ChatMessageProps) {
           )}
         >
           <p className="text-sm leading-relaxed whitespace-pre-wrap">{textContent}</p>
+          
+          {/* Sources 표시 제거 - 손님용 챗봇에서는 기술적인 정보 숨김 */}
         </div>
         <span className="text-xs text-gray-400 mt-1.5">{formatTime(message.timestamp)}</span>
       </div>

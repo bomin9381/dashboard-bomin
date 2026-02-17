@@ -16,6 +16,102 @@ const MAX_RETRIES = 3; // API 재시도 횟수
 const RETRY_DELAY = 1000; // 재시도 대기 시간 (ms)
 
 /**
+ * 일반적인 인사말이나 무의미한 질문인지 확인
+ */
+function isGreetingOrMeaninglessQuery(message: string): boolean {
+  const lowerMessage = message.toLowerCase().trim();
+  
+  // 일반적인 인사말 패턴
+  const greetingPatterns = [
+    '안녕',
+    '안녕하세요',
+    '안녕하세',
+    '하이',
+    'hi',
+    'hello',
+    '헬로',
+    '반가워',
+    '반갑',
+    '좋은',
+    '좋은하루',
+    '좋은 하루',
+    '좋은날',
+    '좋은 날',
+  ];
+  
+  // 무의미한 질문 패턴
+  const meaninglessPatterns = [
+    '배고파',
+    '배고프',
+    '배고',
+    '졸려',
+    '피곤',
+    '심심',
+    '재미',
+    '놀자',
+    '놀아',
+    '게임',
+    '놀이',
+    '테스트',
+    '테스트중',
+    '테스트 중',
+    '테스트해',
+    '테스트 해',
+    '테스트해봐',
+    '테스트 해봐',
+    'ㅎㅎ',
+    'ㅋㅋ',
+    'ㅠㅠ',
+    'ㅜㅜ',
+    '하하',
+    '호호',
+    '헤헤',
+    'ㅇㅇ',
+    'ㅇ',
+    '네',
+    '응',
+    '그래',
+    '맞아',
+    '맞다',
+    '맞네',
+    '맞아요',
+    '맞습니다',
+    '맞아요',
+    '맞아',
+    '맞다',
+    '맞네',
+    '맞아요',
+    '맞습니다',
+  ];
+  
+  // 매우 짧은 메시지 (2글자 이하)
+  if (message.trim().length <= 2) {
+    return true;
+  }
+  
+  // 인사말 패턴 확인
+  for (const pattern of greetingPatterns) {
+    if (lowerMessage.includes(pattern)) {
+      // "안녕하세요, 배송조회 하고 싶어요" 같은 경우는 제외
+      if (lowerMessage.length > 10) {
+        // 긴 메시지는 실제 문의일 가능성 높음
+        continue;
+      }
+      return true;
+    }
+  }
+  
+  // 무의미한 질문 패턴 확인
+  for (const pattern of meaninglessPatterns) {
+    if (lowerMessage === pattern || lowerMessage.startsWith(pattern + ' ') || lowerMessage.endsWith(' ' + pattern)) {
+      return true;
+    }
+  }
+  
+  return false;
+}
+
+/**
  * API 호출 재시도 헬퍼 함수
  */
 async function retryWithBackoff<T>(
@@ -58,7 +154,8 @@ async function retryWithBackoff<T>(
 export async function handleRAG(
   userMessage: string,
   conversationId?: number,
-  storeId: number = 1
+  storeId: number = 1,
+  conversationHistory?: Array<{ role: string; content: string }> // 대화 맥락 추가
 ): Promise<ChatResponse> {
   const startTime = Date.now();
   
@@ -108,15 +205,31 @@ export async function handleRAG(
     
     if (relevantMatches.length === 0) {
       console.log(`[RAG] 관련 문서 없음 (모든 결과가 ${MIN_SCORE} 미만)`);
-      // 관련 문서가 없으면 handoff로 전환
-      // ⚠️ 단, FAQ 범위 질문(회원가입, 배송, 반품 등)은 상담원 연결보다는
-      // FAQ 문서를 추가하는 것이 우선이지만, 현재는 handoff로 전환
+      
+      // 일반적인 인사말이나 무의미한 질문인지 확인
+      const isGreetingOrMeaningless = isGreetingOrMeaninglessQuery(userMessage);
+      
+      if (isGreetingOrMeaningless) {
+        // 인사말이나 무의미한 질문은 친절하게 응답하고 handoff로 보내지 않음
+        return {
+          message: '안녕하세요! 무엇을 도와드릴까요? 배송조회, 반품/교환, 회원가입 등 궁금한 사항을 물어보세요.',
+          type: 'text',
+          metadata: {
+            shouldHandoff: false, // handoff로 보내지 않음
+          },
+          savedToDb: false, // 메시지 저장 필요 (라우트에서 처리)
+        };
+      }
+      
+      // 실제 문의인데 관련 문서가 없는 경우
+      // 자동 상담원 연결하지 않고 친절한 안내 메시지 반환
       return {
-        message: '죄송합니다. 관련 정보를 찾을 수 없습니다. 상담원에게 문의해주세요.',
+        message: '죄송합니다. 해당 내용은 답변하기 어렵습니다.\n\n다른 질문을 해주시거나, 상담원 연결이 필요하시면 "상담원 연결" 이라고 입력해주세요.',
         type: 'text',
         metadata: {
-          shouldHandoff: true, // handoff로 전환 플래그
+          shouldHandoff: false, // 자동 handoff 하지 않음
         },
+        savedToDb: false, // 메시지 저장 필요 (라우트에서 처리)
       };
     }
     
@@ -128,8 +241,41 @@ export async function handleRAG(
     }).filter(Boolean);
     
     // 5. GPT로 답변 생성 (재시도 포함)
-    const systemPrompt = `당신은 친절한 CS 챗봇입니다. 다음 FAQ 정보를 바탕으로 사용자의 질문에 답변해주세요.
-답변은 친절하고 명확하게 작성해주세요.`;
+    // 시스템 프롬프트 강화
+    const systemPrompt = `당신은 "테스트 쇼핑몰"의 친절한 CS 챗봇입니다.
+
+규칙:
+1. 항상 한국어로 답변
+2. 반말 금지, 존댓말 사용
+3. 답변은 3문장 이내로 간결하게
+4. 모르는 내용은 "확인이 어렵습니다"로 안내
+5. 쇼핑몰과 무관한 질문은 정중히 거절
+
+답변 가능한 범위:
+- 반품/교환 정책
+- 배송 관련
+- 회원/포인트 혜택
+- 상품 문의
+
+답변 불가:
+- 타 쇼핑몰 비교
+- 개인 추천 (취향 기반)
+- 쇼핑몰 외 일반 지식
+
+다음 FAQ 정보를 바탕으로 사용자의 질문에 답변해주세요.`;
+
+    // 대화 맥락 포함 (최근 5개 메시지)
+    const historyMessages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }> = [];
+    
+    if (conversationHistory && conversationHistory.length > 0) {
+      // 최근 5개 메시지만 포함
+      const recentHistory = conversationHistory.slice(-5);
+      for (const msg of recentHistory) {
+        // role 변환: 'user' -> 'user', 'assistant' -> 'assistant', 나머지 -> 'system'
+        const role = msg.role === 'user' ? 'user' : msg.role === 'assistant' ? 'assistant' : 'system';
+        historyMessages.push({ role, content: msg.content });
+      }
+    }
 
     const userPrompt = `사용자 질문: ${userMessage}
 
@@ -141,6 +287,7 @@ ${contexts.map((ctx, i) => `${i + 1}. ${ctx}`).join('\n')}`;
         model: 'gpt-4o-mini',
         messages: [
           { role: 'system', content: systemPrompt },
+          ...historyMessages, // 대화 맥락 포함
           { role: 'user', content: userPrompt },
         ],
         temperature: 0.7,
@@ -158,21 +305,34 @@ ${contexts.map((ctx, i) => `${i + 1}. ${ctx}`).join('\n')}`;
     }));
     
     // 7. 메시지 및 로그 저장 (트랜잭션)
+    let savedSuccessfully = false;
     if (conversationId) {
       try {
+        console.log('[RAG] 메시지 저장 시작 (conversationId:', conversationId, ')');
         await saveRAGMessagesAndLog(conversationId, userMessage, answer, relevantMatches);
+        savedSuccessfully = true;
+        console.log('[RAG] 메시지 저장 완료');
       } catch (dbError: any) {
-        console.error('[RAG] DB 저장 오류:', dbError.message);
+        console.error('[RAG] DB 저장 오류:', {
+          message: dbError.message,
+          stack: dbError.stack,
+          code: dbError.code,
+        });
+        savedSuccessfully = false;
         // DB 저장 실패해도 응답은 반환
       }
+    } else {
+      console.warn('[RAG] conversationId 없음 - 메시지 저장 안됨');
     }
     
     const duration = Date.now() - startTime;
-    console.log(`[RAG] 처리 완료 (소요 시간: ${duration}ms)`);
+    console.log(`[RAG] 처리 완료 (소요 시간: ${duration}ms, savedToDb: ${savedSuccessfully})`);
     
+    // ✅ 수정 3: savedToDb 플래그 확인 및 로그
     return {
       message: answer,
       type: 'text',
+      savedToDb: savedSuccessfully, // 실제 저장 성공 여부 반환
       metadata: {
         retrievedChunks: relevantMatches.length,
         sources,
@@ -202,6 +362,7 @@ ${contexts.map((ctx, i) => `${i + 1}. ${ctx}`).join('\n')}`;
     return {
       message: errorMessage,
       type: 'text',
+      savedToDb: false, // 에러 발생 시 메시지 저장 필요 (라우트에서 처리)
     };
   }
 }
@@ -225,21 +386,28 @@ async function saveRAGMessagesAndLog(
   const client = await pool.connect();
   
   try {
+    console.log('[RAG] 트랜잭션 시작 (saveRAGMessagesAndLog)');
     await client.query('BEGIN');
     
     // 1. 사용자 메시지 저장
-    await client.query(
+    console.log('[RAG] 사용자 메시지 INSERT 시도');
+    const userMsgResult = await client.query(
       `INSERT INTO messages (conversation_id, role, content, message_type)
-       VALUES ($1, $2, $3, $4)`,
+       VALUES ($1, $2, $3, $4)
+       RETURNING id`,
       [conversationId, 'user', userMessage, 'text']
     );
+    console.log('[RAG] 사용자 메시지 저장 완료:', userMsgResult.rows[0]?.id);
     
     // 2. 봇 응답 메시지 저장
-    await client.query(
+    console.log('[RAG] 봇 메시지 INSERT 시도');
+    const botMsgResult = await client.query(
       `INSERT INTO messages (conversation_id, role, content, message_type)
-       VALUES ($1, $2, $3, $4)`,
+       VALUES ($1, $2, $3, $4)
+       RETURNING id`,
       [conversationId, 'assistant', answer, 'text']
     );
+    console.log('[RAG] 봇 메시지 저장 완료:', botMsgResult.rows[0]?.id);
     
     // 3. retrieval_logs 저장
     // ⚠️ retrievedChunks는 match 객체 배열이므로 필요한 정보만 추출
@@ -263,15 +431,19 @@ async function saveRAGMessagesAndLog(
     // 디버깅: 저장 전 확인
     try {
       JSON.parse(chunksJson); // 저장 전 유효성 검사
+      console.log('[RAG] retrieval_logs 저장 준비 완료 (chunks 개수:', chunksData.length, ')');
     } catch (e) {
       console.error('[RAG] chunksData 직렬화 실패:', e);
       console.error('[RAG] chunksData:', chunksData);
       throw new Error('retrieved_chunks 직렬화 실패');
     }
     
-    await client.query(
+    // 3. retrieval_logs 저장
+    console.log('[RAG] retrieval_logs INSERT 시도');
+    const logResult = await client.query(
       `INSERT INTO retrieval_logs (conversation_id, query, retrieved_chunks, answer)
-       VALUES ($1, $2, $3, $4)`,
+       VALUES ($1, $2, $3, $4)
+       RETURNING id`,
       [
         conversationId,
         userMessage,
@@ -279,12 +451,29 @@ async function saveRAGMessagesAndLog(
         answer,
       ]
     );
+    console.log('[RAG] retrieval_logs 저장 완료:', logResult.rows[0]?.id);
     
     await client.query('COMMIT');
-    console.log(`[RAG] DB 저장 완료 (conversation_id: ${conversationId})`);
+    console.log(`[RAG] 트랜잭션 커밋 완료 (conversation_id: ${conversationId})`);
+    
+    // ✅ 수정 4: 저장 완료 후 확인 쿼리
+    const saved = await client.query(
+      'SELECT id, role, content FROM messages WHERE conversation_id = $1 ORDER BY id DESC LIMIT 2',
+      [conversationId]
+    );
+    console.log('[RAG] 최신 저장 메시지 확인:', saved.rows.map(r => ({ 
+      id: r.id, 
+      role: r.role, 
+      content: r.content.substring(0, 30) + '...' 
+    })));
+    
   } catch (error: any) {
     await client.query('ROLLBACK');
-    console.error('[RAG] DB 저장 실패:', error.message);
+    console.error('[RAG] DB 저장 실패 (트랜잭션 롤백):', {
+      message: error.message,
+      stack: error.stack,
+      code: error.code,
+    });
     throw error;
   } finally {
     client.release();

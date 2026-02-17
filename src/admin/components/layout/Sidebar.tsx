@@ -8,7 +8,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Users, Settings, LogOut, Menu, X, FileText, Activity } from "lucide-react";
+import { Home, Users, Settings, LogOut, Menu, X, FileText, Activity, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const menuItems = [
@@ -97,6 +97,18 @@ export function Sidebar() {
               );
             })}
           </nav>
+
+          {/* 챗봇 페이지 링크 */}
+          <Link
+            href="/chat"
+            className={cn(
+              "flex items-center gap-3 px-3 py-3 rounded-xl text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-200 mb-2",
+              collapsed && "lg:justify-center lg:px-3",
+            )}
+          >
+            <MessageCircle className="h-5 w-5 flex-shrink-0" />
+            {!collapsed && <span className="font-medium">챗봇 페이지</span>}
+          </Link>
 
           {/* Logout (back to root of prototype) */}
           <Link

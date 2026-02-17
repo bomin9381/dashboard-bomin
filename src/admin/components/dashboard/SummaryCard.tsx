@@ -5,6 +5,7 @@
  * - 팀원: value, subtitle, trend 등은 페이지에서 API/상태와 연결해 전달하세요.
  */
 
+import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -13,16 +14,29 @@ interface SummaryCardProps {
   value: string | number;
   subtitle: string;
   icon: LucideIcon;
-  trend?: { value: number; isPositive: boolean };
+  href?: string; // 클릭 시 이동할 링크
   variant?: "default" | "highlight";
+  trend?: {
+    value: number;
+    isPositive: boolean;
+  };
 }
 
-export function SummaryCard({ title, value, subtitle, icon: Icon, trend, variant = "default" }: SummaryCardProps) {
-  return (
+export function SummaryCard({ 
+  title, 
+  value, 
+  subtitle, 
+  icon: Icon, 
+  href, 
+  trend, 
+  variant = "default" 
+}: SummaryCardProps) {
+  const content = (
     <div
       className={cn(
         "bento-card h-full animate-fade-in",
         variant === "highlight" && "bg-gradient-to-br from-primary/10 to-emerald-light/40 border-primary/20",
+        href && "cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-[1.02]",
       )}
     >
       <div className="flex items-start justify-between">
@@ -51,5 +65,10 @@ export function SummaryCard({ title, value, subtitle, icon: Icon, trend, variant
       </div>
     </div>
   );
-}
 
+  if (href) {
+    return <Link href={href}>{content}</Link>;
+  }
+
+  return content;
+}
