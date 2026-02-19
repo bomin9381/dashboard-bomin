@@ -313,18 +313,86 @@ npm start        # 프로덕션 서버 실행
 
 ---
 
-## ✅ 프로젝트 완료 상태
-
-**MVP 완성도: 95%** 🚀
-
-### 완료된 핵심 기능
-- ✅ RAG 기반 챗봇 시스템
-- ✅ Handoff 티켓 관리 (CRUD)
-- ✅ 문서 관리 (CRUD + 자동 재임베딩)
-- ✅ 실시간 대시보드
-- ✅ 에러 처리 및 UI/UX 개선
-- ✅ 아키텍처 개선 (페이지 분리)
-- ✅ 의도 분기 개선
-- ✅ 메시지 저장 최적화
-
-**자세한 내용**: [`PROJECT_COMPLETION.md`](./PROJECT_COMPLETION.md) 참고
+1. LLM(오픈AI)을 어떻게 썼는지
+역할 1: 의도 분류 (Intent Classification)
+사용 모델: gpt-4o-mini
+위치: intent.service.ts의 classifyIntent
+하는 일:
+사용자의 한글 질문을 받아서 7가지 intent 중 하나로 분류
+greeting_start, greeting_end, tracking, product, handoff, faq, out_of_scope
+JSON 형식으로만 응답하도록 response_format: json_object 지정
+추가로 메타데이터 추출:
+송장번호(trackingNumber), 상품ID(productId), 회원ID(memberId) 등
+특징:
+temperature를 낮게(0.3) 설정해서 일관된 분류가 나오게 함
+GPT 호출 실패 시에는 키워드 기반 폴백 로직으로 최소한의 동작 보장
+역할 2: FAQ 답변 생성 (RAG의 Generation 단계)
+사용 모델: gpt-4o-mini
+위치: rag.service.ts의 handleRAG
+하는 일:
+Pinecone에서 찾아온 관련 FAQ 텍스트를 컨텍스트로 붙이고,
+시스템 프롬프트 + 대화 히스토리 + 사용자 질문을 함께 넣어 답변 생성
+프롬프트 설계:
+항상 한국어, 존댓말, 3문장 내외로 답하도록 규칙 정의
+답변 가능한 범위(배송, 반품/교환, 회원/포인트, 상품문의)와
+답변 불가 범위(타 쇼핑몰 비교, 일반 지식 등)를 명확히 지정
+특징:
+최근 5개 메시지만 히스토리로 포함해서 맥락 유지 + 토큰 절약
+RAG 실패/오류 시 사용자 친화적인 오류 메시지로 응답
+역할 3: 임베딩 생성 (Embedding)
+사용 모델: text-embedding-3-small
+위치:
+문서 임베딩: embed-documents.ts
+질문 임베딩: rag.service.ts의 handleRAG
+하는 일:
+FAQ 문서(제목 + 내용)를 1536차원 벡터로 변환
+사용자 질문도 같은 모델로 임베딩해서 Pinecone에서 유사도 검색에 사용
+2. 전체 구조를 어떻게 짰는지 (아키텍처 관점)
+레이어 구조
+프론트엔드 (Next.js)
+ChatWidget.tsx, ChatMessage.tsx로 채팅 UI
+/api/chat/query로 백엔드와 통신
+백엔드 (Express + TypeScript)
+routes/:
+chat.routes.ts: 채팅 API (입력 검증, 대화 히스토리 로딩, 응답 포맷팅)
+handoff.routes.ts, conversations.routes.ts 등
+services/:
+chat.service.ts: 메인 오케스트레이션 레이어
+의도 분류 호출 → intent에 따라 RAG/Owner API/Handoff 분기
+rag.service.ts: RAG 전체 플로우 (임베딩 → 검색 → 생성 → 저장)
+intent.service.ts: LLM 기반 의도 분류 + 폴백
+owner.service.ts: 외부 Owner API 호출 (배송, 상품 정보)
+handoff.service.ts: 상담 이관 티켓 생성/조회/업데이트
+conversation.service.ts: inquiry_type 업데이트 등 세션 관리
+데이터 계층
+PostgreSQL: 운영 데이터
+Pinecone: FAQ 문서 벡터
+OpenAI: LLM + Embedding
+흐름 한 줄 요약
+> 프론트엔드 → POST /api/chat/query → chat.routes.ts에서 검증 + 히스토리 로딩 → handleChatQuery에서 의도 분류 → intent별로 RAG/Owner API/Handoff로 분기 → DB 저장 → 응답 반환
+3. 데이터를 어떻게 썼는지
+1) PostgreSQL (운영 데이터)
+주요 테이블:
+conversations: 대화 세션 (started_at, ended_at, inquiry_type 등)
+messages: 사용자/봇 메시지 (conversation_id, role, content, created_at)
+documents: FAQ/공지사항 문서 (RAG용 원본 텍스트)
+retrieval_logs: 어떤 문서를 RAG에서 참조했는지 기록
+handoff_tickets: 상담 이관 티켓 (contact_info, inquiry, status 등)
+사용 방식:
+메시지 저장: 모든 사용자/봇 메시지를 messages에 저장해서 타임라인 복원 가능
+문의 유형 통계: conversations.inquiry_type를 업데이트해서 대시보드에서 통계 집계
+RAG 로그: 어떤 문서를 근거로 답변했는지 retrieval_logs에 JSON으로 저장 (추후 품질 분석용)
+2) Pinecone (벡터 DB)
+저장 데이터:
+FAQ 문서의 벡터 + 메타데이터
+document_id, store_id, title, full_text 등
+사용 방식:
+질문 임베딩과 코사인 유사도 기반으로 Top-K 문서 검색
+store_id 필터를 걸어서 다수 스토어로 확장 가능하도록 설계
+3) OpenAI (LLM + Embedding)
+임베딩:
+text-embedding-3-small 사용
+문서 및 질문을 같은 공간에 올려서 검색
+생성:
+gpt-4o-mini로 의도 분류 + RAG 답변 생성
+시스템 프롬프트/온도/토큰 제한 등으로 응답 품질과 비용 균형 조정
